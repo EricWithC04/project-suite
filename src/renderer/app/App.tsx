@@ -9,7 +9,8 @@ export function App() {
           Suite Project
         </h1>
         <p className="mt-3 text-ink-muted">
-          Base de Electron, React y Tailwind lista para la suite de herramientas.
+          Base de Electron, React y Tailwind lista para la suite de
+          herramientas.
         </p>
 
         <ul className="mt-6 space-y-2 text-sm text-ink-muted">

@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog } from 'electron';
 import started from 'electron-squirrel-startup';
-import { closeDatabase, openDatabase } from './main/db/connection';
+import { closeDatabase, initializePersistence } from './core/persistence';
 import {
   applyContentSecurityPolicy,
   createMainWindow,
@@ -25,20 +25,32 @@ function startApplication() {
     focusMainWindow();
   });
 
-  app.on('before-quit', () => {
-    closeDatabase();
+  let canQuit = false;
+
+  app.on('before-quit', (event) => {
+    if (canQuit) {
+      return;
+    }
+
+    event.preventDefault();
+
+    void closeDatabase().finally(() => {
+      canQuit = true;
+      app.quit();
+    });
   });
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     try {
-      openDatabase();
+      await initializePersistence();
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'Error desconocido.';
       dialog.showErrorBox(
-        'No se pudo abrir la base de datos',
+        'No se pudo inicializar la base de datos',
         `La aplicación no puede continuar.\n\n${message}`,
       );
+      await closeDatabase();
       app.quit();
       return;
     }
