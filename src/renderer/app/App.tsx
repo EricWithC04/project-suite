@@ -1,32 +1,122 @@
+import { useEffect, useState } from 'react';
+import type { LoginResponse, User } from '../../core/identity/types';
+import { ChangePasswordScreen } from '../features/identity/ChangePasswordScreen';
+import { HomeScreen } from '../features/identity/HomeScreen';
+import { LoginScreen } from '../features/identity/LoginScreen';
+import { SetupScreen } from '../features/identity/SetupScreen';
+
+type View = 'loading' | 'setup' | 'login' | 'change-password' | 'home';
+
 export function App() {
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-surface p-6 text-ink">
-      <section className="w-full max-w-xl rounded-xl border border-border-subtle bg-surface-raised p-8 shadow-sm">
-        <p className="text-sm font-medium text-accent">
-          Fase 0 · Validación técnica
-        </p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-          Suite Project
-        </h1>
-        <p className="mt-3 text-ink-muted">
-          Base de Electron, React y Tailwind lista para la suite de
-          herramientas.
-        </p>
+  const [view, setView] = useState<View>('loading');
+  const [user, setUser] = useState<User | null>(null);
+  const [forcedChange, setForcedChange] = useState(false);
 
-        <ul className="mt-6 space-y-2 text-sm text-ink-muted">
-          <li>React montado sobre Vite con TypeScript.</li>
-          <li>Estilos con Tailwind y tokens de tema.</li>
-          <li>Ventana endurecida y persistencia local verificada.</li>
-        </ul>
+  useEffect(() => {
+    let active = true;
 
-        <p className="mt-6 flex items-center gap-2 text-sm font-medium text-accent-strong">
-          <span
-            aria-hidden="true"
-            className="inline-block size-2 rounded-full bg-accent"
-          />
-          En validación
-        </p>
-      </section>
-    </main>
-  );
+    async function bootstrap() {
+      try {
+        const setup = await window.identity.needsSetup();
+
+        if (!active) {
+          return;
+        }
+
+        if (!setup.ok) {
+          setView('login');
+          return;
+        }
+
+        if (setup.data) {
+          setView('setup');
+          return;
+        }
+
+        const current = await window.identity.getCurrentUser();
+
+        if (!active) {
+          return;
+        }
+
+        if (current.ok && current.data) {
+          setUser(current.data);
+          setForcedChange(current.data.mustChangePassword);
+          setView(current.data.mustChangePassword ? 'change-password' : 'home');
+          return;
+        }
+
+        setView('login');
+      } catch {
+        if (active) {
+          setView('login');
+        }
+      }
+    }
+
+    void bootstrap();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function handleAuthenticated(response: LoginResponse) {
+    setUser(response.user);
+    setForcedChange(response.requiresPasswordChange);
+    setView(response.requiresPasswordChange ? 'change-password' : 'home');
+  }
+
+  async function handleLogout() {
+    try {
+      await window.identity.logout();
+    } catch {
+      // La sesión local se limpia igualmente en el Renderer.
+    }
+
+    setUser(null);
+    setForcedChange(false);
+    setView('login');
+  }
+
+  if (view === 'loading') {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-surface p-6 text-ink">
+        <p className="text-sm text-ink-muted">Iniciando…</p>
+      </main>
+    );
+  }
+
+  if (view === 'setup') {
+    return <SetupScreen onAuthenticated={handleAuthenticated} />;
+  }
+
+  if (view === 'change-password') {
+    return (
+      <ChangePasswordScreen
+        forced={forcedChange}
+        onChanged={(updated) => {
+          setUser(updated);
+          setForcedChange(false);
+          setView('home');
+        }}
+        onCancel={() => setView('home')}
+      />
+    );
+  }
+
+  if (view === 'home' && user) {
+    return (
+      <HomeScreen
+        user={user}
+        onChangePassword={() => {
+          setForcedChange(false);
+          setView('change-password');
+        }}
+        onLogout={handleLogout}
+      />
+    );
+  }
+
+  return <LoginScreen onAuthenticated={handleAuthenticated} />;
 }

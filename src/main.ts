@@ -1,6 +1,8 @@
 import { app, BrowserWindow, dialog } from 'electron';
 import started from 'electron-squirrel-startup';
+import { createIdentity } from './core/identity';
 import { closeDatabase, initializePersistence } from './core/persistence';
+import { registerIdentityIpc } from './main/ipc/identity';
 import {
   applyContentSecurityPolicy,
   createMainWindow,
@@ -43,6 +45,7 @@ function startApplication() {
   app.whenReady().then(async () => {
     try {
       await initializePersistence();
+      registerIdentityIpc(createIdentity());
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'Error desconocido.';

@@ -1,3 +1,4 @@
+import { identityPersistenceModule } from '../identity/persistence';
 import { createDatabase, getDatabase } from './database';
 import { MigrationRunner } from './migration-runner';
 import type { PersistenceModule } from './types';
@@ -8,7 +9,7 @@ import type { PersistenceModule } from './types';
  * Al incorporar un módulo, agregarlo aquí respetando el orden de dependencias:
  * primero se registran sus modelos y luego se ejecutan sus migraciones.
  */
-const modules: PersistenceModule[] = [];
+const modules: PersistenceModule[] = [identityPersistenceModule];
 
 let initialized = false;
 
